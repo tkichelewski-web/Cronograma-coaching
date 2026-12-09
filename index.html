@@ -1838,6 +1838,9 @@ function analisarPDFWeCheck(textoBruto) {
               liderMatricula: null, liderNome: null, tecnicoNome: null, tecnicoMatricula: null,
               executores: [], acompanhadoSSMA: null };
   const COLAB = 'COLECAO: COLABORADORES NOME: (.+?) CODIGO: (\\d+)';
+  // O WeCheck pode escrever um aviso entre o rótulo e o nome
+  // (ex.: "LIDER ⚠ Limite de 1 líder por Checklist. Coleção: Colaboradores Nome: ...").
+  const ENTRE = '(?:(?!COLECAO:).){0,200}?';
 
   const mForm = t.match(/FORMULARIO: (.+?) (?:PONTUACAO DO FORMULARIO|SECAO :|SECAO:)/);
   r.formulario = mForm ? mForm[1].trim() : (t.split(' INICIADO EM')[0] || '').trim();
@@ -1851,13 +1854,13 @@ function analisarPDFWeCheck(textoBruto) {
   if (f.includes('COACHING')) {
     r.categoria = 'coaching';
     r.tipo = f.includes('INSPECAO') ? 'Inspeção' : (f.includes('OBSERVACAO') ? 'Observação' : null);
-    const mLid = t.match(new RegExp('\\bLIDER ' + COLAB));
+    const mLid = t.match(new RegExp('\\bLIDER\\b' + ENTRE + COLAB));
     if (mLid) { r.liderNome = mLid[1].trim(); r.liderMatricula = mLid[2]; }
-    const mTec = t.match(new RegExp('RESPONSAVEL SSMA ' + COLAB));
+    const mTec = t.match(new RegExp('RESPONSAVEL SSMA\\b' + ENTRE + COLAB));
     if (mTec) { r.tecnicoNome = mTec[1].trim(); r.tecnicoMatricula = mTec[2]; }
   } else {
     r.categoria = 'lider';
-    const mObs = t.match(new RegExp('NOME DO OBSERVADOR ' + COLAB));
+    const mObs = t.match(new RegExp('NOME DO OBSERVADOR\\b' + ENTRE + COLAB));
     if (f.includes('OBSERVACAO') || mObs) {
       r.tipo = 'Observação';
       if (mObs) r.executores.push({ nome: mObs[1].trim(), matricula: mObs[2] });
@@ -1866,7 +1869,7 @@ function analisarPDFWeCheck(textoBruto) {
     } else {
       r.tipo = 'Inspeção';
       for (const m of t.matchAll(/MATRICULA - AUDITOR \d+ (\d+)/g)) r.executores.push({ nome: '', matricula: m[1] });
-      for (const m of t.matchAll(new RegExp('AUDITOR - \\d+ ' + COLAB, 'g'))) r.executores.push({ nome: m[1].trim(), matricula: m[2] });
+      for (const m of t.matchAll(new RegExp('AUDITOR - \\d+\\b' + ENTRE + COLAB, 'g'))) r.executores.push({ nome: m[1].trim(), matricula: m[2] });
     }
   }
   return r;
